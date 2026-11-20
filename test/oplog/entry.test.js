@@ -185,4 +185,53 @@ describe('Entry', function () {
       strictEqual(isEntry(fakeEntry), false)
     })
   })
+
+  describe('verify', () => {
+    let otherIdentity
+    let impostor
+
+    before(async () => {
+      otherIdentity = await identities.createIdentity({ id: 'userB' })
+      // Signs with userB's key and names userA's identity.
+      impostor = {
+        publicKey: otherIdentity.publicKey,
+        hash: testIdentity.hash,
+        sign: (_, data) => otherIdentity.sign(otherIdentity, data)
+      }
+    })
+
+    it('verifies an entry', async () => {
+      const entry = await create(testIdentity, 'A', 'hello')
+      strictEqual(await Entry.verify(testIdentity, entry, identities), true)
+    })
+
+    it('doesn\'t verify an entry with a changed payload', async () => {
+      const entry = await create(testIdentity, 'A', 'hello')
+      entry.payload = 'hello again'
+      strictEqual(await Entry.verify(testIdentity, entry, identities), false)
+    })
+
+    it('doesn\'t verify an entry signed with another key than its identity\'s', async () => {
+      const entry = await create(impostor, 'A', 'hello')
+      strictEqual(entry.identity, testIdentity.hash)
+      strictEqual(entry.key, otherIdentity.publicKey)
+      strictEqual(await Entry.verify(testIdentity, entry, identities), false)
+    })
+
+    it('doesn\'t verify an entry whose identity is unknown', async () => {
+      const entry = await create({ ...impostor, hash: 'zdpuAnUnknownIdentity' }, 'A', 'hello')
+      strictEqual(await Entry.verify(testIdentity, entry, identities), false)
+    })
+
+    it('verifies the signature alone when not given identities', async () => {
+      const entry = await create(testIdentity, 'A', 'hello')
+      strictEqual(await Entry.verify(testIdentity, entry), true)
+      // Identities can verify a signature as well, as callers of earlier
+      // versions passed it.
+      strictEqual(await Entry.verify(identities, entry), true)
+
+      entry.payload = 'hello again'
+      strictEqual(await Entry.verify(testIdentity, entry), false)
+    })
+  })
 })

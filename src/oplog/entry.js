@@ -95,16 +95,26 @@ const create = async (identity, id, payload, encryptPayloadFn, clock = null, nex
 }
 
 /**
- * Verifies an entry signature.
- * @param {Identities} identities Identities system to use
+ * Verifies an entry.
+ *
+ * The entry's signature is checked against the entry's key. That key is the
+ * entry's own claim, and the entry's identity is not among the signed fields,
+ * so a valid signature alone says nothing about who wrote the entry. Given
+ * identities, verify therefore also loads the identity the entry names and
+ * requires the entry's key to be that identity's public key.
+ * @param {module:Identities~Identity} identity An identity, or anything else
+ * with a verify function, to check the signature with.
  * @param {module:Log~Entry} entry The entry being verified
+ * @param {module:Identities} [identities] The Identities instance to load the
+ * entry's identity from. Without it, only the signature is checked.
  * @return {Promise<boolean>} A promise that resolves to a boolean value indicating if
- * the signature is valid.
+ * the signature is valid and, given identities, made with the key of the
+ * entry's identity.
  * @memberof module:Log~Entry
  * @private
  */
-const verify = async (identities, entry) => {
-  if (!identities) throw new Error('Identities is required, cannot verify entry')
+const verify = async (identity, entry, identities) => {
+  if (!identity) throw new Error('Identities is required, cannot verify entry')
   if (!isEntry(entry)) throw new Error('Invalid Log entry')
   if (!entry.key) throw new Error("Entry doesn't have a key")
   if (!entry.sig) throw new Error("Entry doesn't have a signature")
@@ -122,7 +132,14 @@ const verify = async (identities, entry) => {
 
   const { bytes } = await Block.encode({ value, codec, hasher })
 
-  return identities.verify(entry.sig, entry.key, bytes)
+  if (identities) {
+    const writerIdentity = await identities.getIdentity(entry.identity)
+    if (!writerIdentity || entry.key !== writerIdentity.publicKey) {
+      return false
+    }
+  }
+
+  return identity.verify(entry.sig, entry.key, bytes)
 }
 
 /**

@@ -93,6 +93,7 @@ const IPFSAccessController = ({ write, storage } = {}) => async ({ orbitdb, iden
     type,
     address,
     write,
+    identities,
     canAppend
   }
 }

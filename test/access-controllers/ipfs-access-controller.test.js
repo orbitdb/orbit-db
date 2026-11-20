@@ -78,6 +78,10 @@ describe('IPFSAccessController', function () {
       deepStrictEqual(accessController.write, [testIdentity1.id])
     })
 
+    it('hands out its identities', async () => {
+      strictEqual(accessController.identities, identities1)
+    })
+
     it('user with write access can append', async () => {
       const mockEntry = {
         identity: testIdentity1.hash,
