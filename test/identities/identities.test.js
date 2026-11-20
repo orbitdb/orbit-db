@@ -4,6 +4,7 @@ import { copy } from 'fs-extra'
 import { toString as uint8ArrayToString } from 'uint8arrays/to-string'
 import KeyStore, { signMessage, verifyMessage } from '../../src/key-store.js'
 import { Identities, useIdentityProvider, getIdentityProvider, Identity, PublicKeyIdentityProvider } from '../../src/identities/index.js'
+import { Log, Entry, IPFSAccessController, MemoryStorage } from '../../src/index.js'
 import testKeysPath from '../fixtures/test-keys-path.js'
 import CustomIdentityProvider from '../fixtures/providers/custom.js'
 import FakeIdentityProvider from '../fixtures/providers/fake.js'
@@ -276,6 +277,7 @@ describe('Identities', function () {
     let keystore
     let first
     let second
+    let signingKey
 
     before(async () => {
       keystore = await KeyStore({ path: keysPath })
@@ -294,6 +296,7 @@ describe('Identities', function () {
       })
       first = await document('proof-of-the-first-session')
       second = await document('proof-of-the-second-session')
+      signingKey = key
     })
 
     after(async () => {
@@ -312,6 +315,36 @@ describe('Identities', function () {
       assert.strictEqual(await identities.verifyIdentity(first), true)
       assert.strictEqual(await identities.verifyIdentity(second), true)
       assert.strictEqual(await identities.verifyIdentity(first), true)
+    })
+
+    it('an entry that fails verification does not stop the writer\'s other document from writing', async () => {
+      // A log checks canAppend, which verifies and caches the entry's
+      // identity, before it checks the entry's signature. Keyed by
+      // `signatures.id`, the cache could be filled with one document by an
+      // entry anyone can make up, and the log then refused every entry
+      // written under the other one.
+      const storage = await MemoryStorage()
+      const identities = await Identities({ keystore, storage })
+      await storage.put(first.hash, first.bytes)
+      await storage.put(second.hash, second.bytes)
+
+      const reader = await identities.createIdentity({ id: 'reader' })
+      const access = await IPFSAccessController({ write: [id], storage: await MemoryStorage() })({
+        orbitdb: { identity: reader },
+        identities
+      })
+      const log = await Log(reader, { logId: 'A', access })
+
+      const received = async (entry) => Entry.decode((await Entry.encode(entry)).bytes)
+      const writer = (document) => ({ ...document, sign: (_, data) => signMessage(signingKey, data) })
+
+      const bogus = await Entry.create(writer(second), 'A', 'bogus')
+      bogus.sig = await signMessage(signingKey, 'not this entry')
+      await assert.rejects(async () => log.joinEntry(await received(bogus)), /Could not validate signature/)
+
+      const genuine = await Entry.create(writer(first), 'A', 'genuine')
+      assert.strictEqual(await log.joinEntry(await received(genuine)), true)
+      assert.deepStrictEqual((await log.values()).map(e => e.payload), ['genuine'])
     })
   })
 
