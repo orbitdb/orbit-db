@@ -351,6 +351,38 @@ describe('KeyStore', () => {
         const verified = await verifyMessage(signature, publicKey, 'data data data')
         strictEqual(verified, false)
       })
+
+      it('verifies content after the signature was verified with another public key', async () => {
+        // An ECDSA signature verifies under more than one public key. This is
+        // the other key that can be recovered from userA's signature of the
+        // data; nobody holds its private key.
+        const data = 'data to verify under two keys'
+        const signature = await signMessage(key, data)
+        const expectedSignature = '3045022100d8185afa2252ad7d9fa6570d6be3fe78c7e9ea3925632d42990c29dcb480cb6402204a19c78bc562508f9025508e00e818b17af25741068e88d904ea28603ce610f2'
+        const recoveredPublicKey = '032639da8989634b4be043b3be8606a3111bcacbbcb9614f2f5aaf24b61086ff1d'
+        strictEqual(signature, expectedSignature)
+
+        strictEqual(await verifyMessage(signature, recoveredPublicKey, data), true)
+        strictEqual(await verifyMessage(signature, publicKey, data), true)
+        // Both stay verified, from the cache.
+        strictEqual(await verifyMessage(signature, recoveredPublicKey, data), true)
+        strictEqual(await verifyMessage(signature, publicKey, data), true)
+      })
+
+      it('does not verify other content with a cached signature', async () => {
+        const data = 'data signed once'
+        const signature = await signMessage(key, data)
+        strictEqual(await verifyMessage(signature, publicKey, data), true)
+        strictEqual(await verifyMessage(signature, publicKey, 'other data'), false)
+      })
+
+      it('does not verify a cached signature with another identity\'s public key', async () => {
+        const data = 'data signed by userA'
+        const signature = await signMessage(key, data)
+        const otherPublicKey = await keystore.getPublic(await keystore.getKey('userB'))
+        strictEqual(await verifyMessage(signature, publicKey, data), true)
+        strictEqual(await verifyMessage(signature, otherPublicKey, data), false)
+      })
     })
   })
 })

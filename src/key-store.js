@@ -83,7 +83,13 @@ const verifiedCachePromise = LRUStorage({ size: 1000 })
  */
 const verifyMessage = async (signature, publicKey, data) => {
   const verifiedCache = await verifiedCachePromise
-  const cached = await verifiedCache.get(signature)
+  // Cached per public key and signature, not per signature. An ECDSA signature
+  // verifies under more than one public key: the signer's, and others that can
+  // be computed from the signature. Keyed by the signature alone, verifying it
+  // once under one of those made the comparison below fail for the signer's
+  // own key for as long as the entry stayed in the cache.
+  const cacheKey = `${publicKey}/${signature}`
+  const cached = await verifiedCache.get(cacheKey)
 
   let res = false
 
@@ -91,7 +97,7 @@ const verifyMessage = async (signature, publicKey, data) => {
     const verified = await verifySignature(signature, publicKey, data)
     res = verified
     if (verified) {
-      await verifiedCache.put(signature, { publicKey, data })
+      await verifiedCache.put(cacheKey, { publicKey, data })
     }
   } else {
     const compare = (cached, data) => {
