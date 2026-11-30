@@ -10,6 +10,7 @@ import LRUStorage from '../src/storage/lru.js'
 import IPFSBlockStorage from '../src/storage/ipfs-block.js'
 import ComposedStorage from '../src/storage/composed.js'
 import createHelia from './utils/create-helia.js'
+import pathJoin from '../src/utils/path-join.js'
 
 const keysPath = './testkeys'
 
@@ -656,6 +657,92 @@ describe('Sync protocol', function () {
     it('the peerId passed by the \'leave\' event is the expected peer ID', async () => {
       const id = ipfs2.libp2p.peerId
       strictEqual(String(leavingPeerId), String(id))
+    })
+  })
+
+  describe('Heads exchange framing', () => {
+    let framingIpfs1, framingIpfs2
+
+    const headsAddress = (targetLog) => pathJoin('/orbitdb/heads/', targetLog.id)
+
+    const headBytesOf = async (sourceLog, payload) => {
+      await sourceLog.append(payload)
+      const heads = await sourceLog.heads()
+      return { hash: heads[0].hash, bytes: await sourceLog.storage.get(heads[0].hash) }
+    }
+
+    const recordSync = async (identityId) => {
+      const targetLog = await Log(await identities.createIdentity({ id: identityId }))
+      const decoded = []
+      const errors = []
+      const recorder = await Sync({
+        ipfs: framingIpfs1,
+        log: targetLog,
+        onSynced: async (entry) => { decoded.push(entry.hash) }
+      })
+      recorder.events.on('error', (error) => errors.push(error))
+      return { recorder, targetLog, decoded, errors }
+    }
+
+    before(async () => {
+      [framingIpfs1, framingIpfs2] = await Promise.all([createHelia(), createHelia()])
+      await connectPeers(framingIpfs1, framingIpfs2)
+    })
+
+    after(async () => {
+      await framingIpfs1.stop()
+      await framingIpfs2.stop()
+    })
+
+    it('decodes every head when a stream delivers all of them in one chunk', async () => {
+      const written = []
+      for (let i = 0; i < 4; i++) {
+        const sourceLog = await Log(await identities.createIdentity({ id: 'framing-merged-' + i }))
+        written.push(await headBytesOf(sourceLog, { index: i }))
+        await sourceLog.close()
+      }
+
+      const { recorder, targetLog, decoded, errors } = await recordSync('framing-merged-receiver')
+
+      const stream = await framingIpfs2.libp2p.dialProtocol(framingIpfs1.libp2p.peerId, headsAddress(targetLog))
+      const merged = new Uint8Array(written.reduce((sum, entry) => sum + entry.bytes.length, 0))
+      let offset = 0
+      for (const entry of written) {
+        merged.set(entry.bytes, offset)
+        offset += entry.bytes.length
+      }
+      stream.send(merged)
+      stream.close()
+
+      await new Promise((resolve) => setTimeout(resolve, 2000))
+
+      strictEqual(errors.length, 0, errors[0] && errors[0].message)
+      deepStrictEqual(decoded.slice().sort(), written.map((entry) => entry.hash).sort())
+
+      await recorder.stop()
+      await targetLog.close()
+    })
+
+    it('decodes a head that a stream splits across chunks', async () => {
+      const writerLog = await Log(await identities.createIdentity({ id: 'framing-split-writer' }))
+      const written = await headBytesOf(writerLog, { payload: 'y'.repeat(300 * 1024) })
+      await writerLog.close()
+
+      const { recorder, targetLog, decoded, errors } = await recordSync('framing-split-receiver')
+
+      const stream = await framingIpfs2.libp2p.dialProtocol(framingIpfs1.libp2p.peerId, headsAddress(targetLog))
+      for (let i = 0; i < written.bytes.length; i += 64 * 1024) {
+        stream.send(written.bytes.subarray(i, Math.min(i + 64 * 1024, written.bytes.length)))
+      }
+      stream.close()
+
+      await new Promise((resolve) => setTimeout(resolve, 3000))
+
+      strictEqual(errors.length, 0, errors[0] && errors[0].message)
+      deepStrictEqual(decoded, [written.hash])
+
+      await recorder.stop()
+      await targetLog.close()
     })
   })
 
