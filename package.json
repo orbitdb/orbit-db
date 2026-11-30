@@ -1,6 +1,6 @@
 {
   "name": "@orbitdb/core",
-  "version": "4.0.0",
+  "version": "4.0.1",
   "description": "Distributed p2p database on IPFS",
   "author": "OrbitDB",
   "license": "MIT",
