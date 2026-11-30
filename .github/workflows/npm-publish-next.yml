@@ -13,6 +13,7 @@ permissions:
 jobs:
   publish-npm:
     runs-on: ubuntu-latest
+    environment: publish-to-npm
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -26,5 +27,3 @@ jobs:
           npm version prerelease --no-git-tag-version \
             --preid=`git rev-parse --short HEAD`
           npm publish --tag next --access public
-        env:
-          NODE_AUTH_TOKEN: ${{secrets.npm_token}}
