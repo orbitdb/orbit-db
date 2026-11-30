@@ -103,6 +103,8 @@ describe('Log - Replication', function () {
     })
 
     afterEach(async () => {
+      ipfs1.libp2p.services.pubsub.removeEventListener('message', handleMessage1)
+      ipfs2.libp2p.services.pubsub.removeEventListener('message', handleMessage2)
       await ipfs1.libp2p.services.pubsub.unsubscribe(logId)
       await ipfs2.libp2p.services.pubsub.unsubscribe(logId)
     })

@@ -601,17 +601,22 @@ describe('Open databases', function () {
     })
 
     it('aborts immediately without hanging', async () => {
+      let err
+
       const unavailableAddress = '/orbitdb/zdpuAuK3BHpS7NvMBivynypqciYCuy2UW77XYBPUYRnLjnw14'
       const controller = new AbortController()
 
       const dbPromise = orbitdb1.open(unavailableAddress, { type: 'keyvalue', signal: controller.signal })
 
-      controller.abort()
       try {
+        controller.abort()
         await dbPromise
       } catch (e) {
+        err = e
         if (!e.toString().includes('AbortError')) throw e
       }
+
+      notStrictEqual(err, null)
     })
   })
 })

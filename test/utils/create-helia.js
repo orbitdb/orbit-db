@@ -2,7 +2,6 @@ import { createHelia } from 'helia'
 import { bitswap } from '@helia/block-brokers'
 import { createLibp2p } from 'libp2p'
 import { MemoryBlockstore } from 'blockstore-core'
-import { LevelBlockstore } from 'blockstore-level'
 import { identify } from '@libp2p/identify'
 import { webSockets } from '@libp2p/websockets'
 import { webRTC } from '@libp2p/webrtc'
@@ -55,11 +54,23 @@ const Libp2pBrowserOptions = {
 }
 
 export default async ({ directory } = {}) => {
+  const dir = process.env.IS_BROWSER
+    ? 'blocks'
+    : directory ? `${directory}/blocks` : 'blocks'
+
+  const Blockstore = process.env.IS_BROWSER
+    ? (await import('blockstore-idb')).IDBBlockstore
+    : directory ? (await import('blockstore-fs')).FsBlockstore : MemoryBlockstore
+
   const options = isBrowser() ? Libp2pBrowserOptions : Libp2pOptions
 
   const libp2p = await createLibp2p({ ...options })
 
-  const blockstore = directory ? new LevelBlockstore(`${directory}/blocks`) : new MemoryBlockstore()
+  const blockstore = new Blockstore(dir)
+
+  if (blockstore.open) {
+    await blockstore.open()
+  }
 
   const heliaOptions = {
     blockstore,

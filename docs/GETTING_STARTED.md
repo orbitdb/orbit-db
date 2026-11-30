@@ -19,17 +19,19 @@ OrbitDB uses Helia for block storage and Libp2p for database synchronization. Yo
 Helia uses memory block storage by default. This means that storage is destroyed every time your application ends and OrbitDB will no longer be able to retrieve blocks from Helia. Therefore, it is necessary to configure Helia with permanent block storage. Helia comes with [a variety of storage solutions](https://github.com/ipfs-examples/helia-101#blockstore) including filesystem storage, IndexDB and Level. To add one of these storage mechanisms to Helia, install the relevant package:
 
 ```
-npm i blockstore-level
+npm i blockstore-fs
 ```
 
 then instantiate and pass to Helia:
 
 ```
-import { LevelBlockstore } from 'blockstore-level'
+import { FsBlockstore } from 'blockstore-fs'
 
-const blockstore = new LevelBlockstore('./ipfs/blocks')
+const blockstore = new FsBlockstore('./ipfs/blocks')
 const ipfs = createHelia({ blockstore })
 ```
+
+For browsers, use the package `blockstore-idb`.
 
 ### Libp2p
 
@@ -104,7 +106,7 @@ Assuming you have a Node.js development environment installed, create a new proj
 mkdir orbitdb-app
 cd orbitdb-app
 npm init
-npm i helia @orbitdb/core blockstore-level @chainsafe/libp2p-gossipsub
+npm i helia @orbitdb/core blockstore-fs @chainsafe/libp2p-gossipsub
 ```
 
 Create a file in your project called index.js and add the following code to it:
@@ -113,11 +115,11 @@ Create a file in your project called index.js and add the following code to it:
 import { createLibp2p } from 'libp2p'
 import { createHelia } from 'helia'
 import { createOrbitDB } from '@orbitdb/core'
-import { LevelBlockstore } from 'blockstore-level'
+import { FsBlockstore } from 'blockstore-fs'
 import { Libp2pOptions } from './config/libp2p.js'
 
 // Create an IPFS instance.
-const blockstore = new LevelBlockstore('./ipfs/blocks')
+const blockstore = new FsBlockstore('./ipfs/blocks')
 const libp2p = await createLibp2p(Libp2pOptions)
 const ipfs = await createHelia({ libp2p, blockstore })
 
@@ -195,7 +197,7 @@ To create an OrbitDB database peer, create a new project called `orbitdb-peer`:
 mkdir orbitdb-peer
 cd orbitdb-peer
 npm init
-npm i helia @orbitdb/core blockstore-level @chainsafe/libp2p-gossipsub
+npm i helia @orbitdb/core blockstore-fs @chainsafe/libp2p-gossipsub
 ```
 
 Create a new file called index.js and paste in the following code:
@@ -204,7 +206,7 @@ Create a new file called index.js and paste in the following code:
 import { createLibp2p } from 'libp2p'
 import { createHelia } from 'helia'
 import { createOrbitDB, IPFSAccessController } from '@orbitdb/core'
-import { LevelBlockstore } from 'blockstore-level'
+import { FsBlockstore } from 'blockstore-fs'
 import { Libp2pOptions } from './config/libp2p.js'
 import { multiaddr } from '@multiformats/multiaddr'
 
@@ -212,7 +214,7 @@ const main = async () => {
   // create a random directory to avoid OrbitDB conflicts.
   let randDir = (Math.random() + 1).toString(36).substring(2)
     
-  const blockstore = new LevelBlockstore(`./${randDir}/ipfs/blocks`)
+  const blockstore = new FsBlockstore(`./${randDir}/ipfs/blocks`)
   const libp2p = await createLibp2p(Libp2pOptions)
   const ipfs = await createHelia({ libp2p, blockstore })
 

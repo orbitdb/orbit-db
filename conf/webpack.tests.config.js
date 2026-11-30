@@ -22,15 +22,25 @@ export default (env, argv) => {
       'fs-extra': '{ copy: () => {} }',
       rimraf: '{ rimraf: () => {} }'
     },
+    optimization: {
+      splitChunks: false
+    },
     plugins: [
+      new webpack.optimize.LimitChunkCountPlugin({
+        maxChunks: 1
+      }),
       new webpack.ProvidePlugin({
         process: 'process/browser',
         Buffer: ['buffer', 'Buffer']
       }),
       new webpack.DefinePlugin({
+        'process.env.IS_BROWSER': JSON.stringify(true),
         'process.env.NODE_DEBUG': JSON.stringify(process.env.NODE_DEBUG)
       }),
-      new webpack.NormalModuleReplacementPlugin(/^node:stream$/, require.resolve('stream-browserify'))
+      new webpack.NormalModuleReplacementPlugin(
+        /@libp2p[\\/]http-utils[\\/]dist[\\/]src[\\/]stream-to-socket\.js$/,
+        path.resolve(__dirname, 'stream-to-socket-stub.js')
+      )
     ],
     resolve: {
       modules: [
@@ -40,8 +50,8 @@ export default (env, argv) => {
       fallback: {
         path: require.resolve('path-browserify'),
         crypto: false,
-        stream: require.resolve('stream-browserify'),
-        process: false
+        process: false,
+        net: false
       }
     },
     resolveLoader: {
