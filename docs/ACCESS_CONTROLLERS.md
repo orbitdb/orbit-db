@@ -170,6 +170,19 @@ const canAppend = async (entry) => {
 
 In the above example, the `entry.identity` will be the hash of the identity. Using this hash, the entire identity can be retrieved and the identity's id is used to verify write access. `write.includes('*')` is wildcard write and would allow any identity to write to the operations log.
 
+The access controller decides whether an identity may write. Whether an entry really was written by the identity it names is checked by the operations log: it verifies the entry's signature and requires the entry's `key` to be the public key of that identity. To load the identity, the log uses the access controller's `identities` property. When a database is opened with OrbitDB, that property is set on a custom access controller that does not have one. An access controller that is passed to a `Log` directly should return `identities` itself:
+
+```js
+return {
+  type,
+  address,
+  identities,
+  canAppend
+}
+```
+
+Without it, the log can only check an entry's signature against the key the entry carries, and it is then up to `canAppend` to compare `entry.key` with the identity's `publicKey`.
+
 The Identities getIdentity function will fetch the identity from the Identities storage, requesting it from the remote peer if it is not available locally. To synchronize identities across peers, IPFSStorage must be used. To enable IPFSStorage for Identities, pass either an instance of IPFS or an IPFS-enabled storage to the Identities function.
 
 To pass IPFS to Identities:

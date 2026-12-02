@@ -177,6 +177,7 @@ const OrbitDBAccessController = ({ write } = {}) => async ({ orbitdb, identities
     type,
     address,
     write,
+    identities,
     canAppend,
     capabilities,
     get,

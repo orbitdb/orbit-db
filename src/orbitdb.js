@@ -148,6 +148,14 @@ const OrbitDB = async ({ ipfs, id, identity, identities, directory } = {}) => {
       }
     }
 
+    // The database's log checks that an entry was signed with the key of the
+    // identity it names, and loads that identity through the access
+    // controller's identities. The access controllers of OrbitDB provide it;
+    // make sure a custom access controller does, too.
+    if (accessController.identities == null && Object.isExtensible(accessController)) {
+      accessController.identities = identities
+    }
+
     Database = Database || getDatabaseType(type)()
 
     if (!Database) {

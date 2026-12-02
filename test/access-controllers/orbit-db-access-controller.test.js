@@ -77,6 +77,10 @@ describe('OrbitDBAccessController', function () {
       deepStrictEqual(await accessController.capabilities(), expected)
     })
 
+    it('hands out its identities', async () => {
+      strictEqual(accessController.identities, identities1)
+    })
+
     it('allows owner to append after creation', async () => {
       const mockEntry = {
         identity: testIdentity1.hash

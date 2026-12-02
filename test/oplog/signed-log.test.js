@@ -1,7 +1,7 @@
 import { notStrictEqual, strictEqual } from 'assert'
 import { rimraf } from 'rimraf'
 import { copy } from 'fs-extra'
-import { Log, Identities, KeyStore } from '../../src/index.js'
+import { Log, Entry, Identities, KeyStore, IPFSAccessController, MemoryStorage } from '../../src/index.js'
 import testKeysPath from '../fixtures/test-keys-path.js'
 
 const keysPath = './testkeys'
@@ -169,5 +169,72 @@ describe('Signed Log', function () {
     }
 
     strictEqual(err, `Error: Could not append entry:\nKey "${testIdentity2.hash}" is not allowed to write to the log`)
+  })
+
+  it('throws an error upon join if the entry names a writer\'s identity but is signed with another key', async () => {
+    const access = await IPFSAccessController({ write: [testIdentity1.id], storage: await MemoryStorage() })({
+      orbitdb: { identity: testIdentity2 },
+      identities
+    })
+    const log1 = await Log(testIdentity1, { logId: 'A', access })
+    const log2 = await Log(testIdentity2, { logId: 'A', access })
+
+    // Signed with testIdentity2's key, naming testIdentity1, the only writer.
+    const impostor = {
+      publicKey: testIdentity2.publicKey,
+      hash: testIdentity1.hash,
+      sign: (_, data) => testIdentity2.sign(testIdentity2, data)
+    }
+    const forged = await Entry.create(impostor, 'A', 'forged')
+    const received = await Entry.decode((await Entry.encode(forged)).bytes)
+
+    let err
+    try {
+      await log2.joinEntry(received)
+    } catch (e) {
+      err = e.toString()
+    }
+
+    strictEqual(err, `Error: Could not validate signature for entry "${received.hash}"`)
+    strictEqual((await log2.values()).length, 0)
+
+    // The writer's own entries still join.
+    const genuine = await log1.append('genuine')
+    strictEqual(await log2.joinEntry(genuine), true)
+    strictEqual((await log2.values())[0].payload, 'genuine')
+  })
+
+  it('throws an error upon join if the entry is signed with another key than its identity\'s and the access controller looks at the identity alone', async () => {
+    const byIdentityAlone = {
+      identities,
+      canAppend: async (entry) => {
+        const identity = await identities.getIdentity(entry.identity)
+        return identity != null && identity.id === testIdentity1.id
+      }
+    }
+    const log1 = await Log(testIdentity1, { logId: 'A', access: byIdentityAlone })
+    const log2 = await Log(testIdentity2, { logId: 'A', access: byIdentityAlone })
+
+    const impostor = {
+      publicKey: testIdentity2.publicKey,
+      hash: testIdentity1.hash,
+      sign: (_, data) => testIdentity2.sign(testIdentity2, data)
+    }
+    const forged = await Entry.create(impostor, 'A', 'forged')
+    const received = await Entry.decode((await Entry.encode(forged)).bytes)
+
+    let err
+    try {
+      await log2.joinEntry(received)
+    } catch (e) {
+      err = e.toString()
+    }
+
+    strictEqual(err, `Error: Could not validate signature for entry "${received.hash}"`)
+    strictEqual((await log2.values()).length, 0)
+
+    const genuine = await log1.append('genuine')
+    strictEqual(await log2.joinEntry(genuine), true)
+    strictEqual((await log2.values())[0].payload, 'genuine')
   })
 })
