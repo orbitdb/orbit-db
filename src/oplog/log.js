@@ -270,11 +270,17 @@ const Log = async (identity, { logId, logHeads, access, entryStorage, headsStora
       /* 3. Find missing entries and connections (=path in the DAG) to the current heads */
       const headsHashes = (await heads()).map(e => e.hash)
       const hashesToAdd = new Set([entry.hash])
-      const hashesToGet = new Set([...entry.next, ...entry.refs])
+      // Entries already in the log were verified when they joined: skip them
+      const hashesToGet = new Set()
+      for (const hash of [...entry.next, ...entry.refs]) {
+        if (!(await has(hash))) {
+          hashesToGet.add(hash)
+        }
+      }
       const connectedHeads = new Set()
 
       const traverseAndVerify = async () => {
-        const getEntries = Array.from(hashesToGet.values()).filter(has).map(get)
+        const getEntries = Array.from(hashesToGet.values()).map(get)
         const entries = await Promise.all(getEntries)
 
         for (const e of entries) {
