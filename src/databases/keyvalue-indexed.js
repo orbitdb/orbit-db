@@ -58,20 +58,23 @@ const Index = ({ directory } = {}) => async () => {
     // Traverse the log and stop when everything has been processed
     for await (const entry of log.traverse(null, shouldStopTraverse)) {
       const { hash, payload } = entry
+      const { op, key } = payload
       // If an entry is not yet indexed, process it
       if (await isNotIndexed(hash)) {
-        const { op, key } = payload
         if (op === 'PUT' && !keys.has(key)) {
-          keys.add(key)
           await index.put(key, entry)
-          await indexedEntries.put(hash, true)
         } else if (op === 'DEL' && !keys.has(key)) {
-          keys.add(key)
           await index.del(key)
-          await indexedEntries.put(hash, true)
         }
+        // Mark the entry as processed, also when an op of the same key came before it
+        await indexedEntries.put(hash, true)
         // Remove the entry (hash) from the list of to-be-indexed entries
         toBeIndexed.delete(hash)
+      }
+      // The traversal goes from the latest entry to the oldest, so the first op
+      // of a key, indexed now or before, is the latest op of that key
+      if (op === 'PUT' || op === 'DEL') {
+        keys.add(key)
       }
     }
   }
