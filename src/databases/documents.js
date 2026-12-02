@@ -41,7 +41,7 @@ const Documents = ({ indexBy } = DefaultOptions) => async ({ ipfs, identity, add
   const put = async (doc) => {
     const key = doc[indexBy]
 
-    if (!key) { throw new Error(`The provided document doesn't contain field '${indexBy}'`) }
+    if (key == null) { throw new Error(`The provided document doesn't contain field '${indexBy}'`) }
 
     return addOperation({ op: 'PUT', key, value: doc })
   }
