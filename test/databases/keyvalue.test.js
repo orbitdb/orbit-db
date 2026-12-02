@@ -183,6 +183,23 @@ describe('KeyValue Database', function () {
 
       deepStrictEqual(all, keyvalue)
     })
+
+    it('returns keys named like Object.prototype members', async () => {
+      const keys = ['constructor', 'toString', 'hasOwnProperty', '__proto__']
+
+      for (const key of keys) {
+        await db.put(key, key + ' value')
+      }
+      await db.del('toString')
+
+      const all = await db.all()
+
+      deepStrictEqual(all.map(({ key, value }) => ({ key, value })), [
+        { key: 'constructor', value: 'constructor value' },
+        { key: 'hasOwnProperty', value: 'hasOwnProperty value' },
+        { key: '__proto__', value: '__proto__ value' }
+      ])
+    })
   })
 
   describe('Iterator', () => {
