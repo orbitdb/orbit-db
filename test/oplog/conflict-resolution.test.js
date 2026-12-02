@@ -101,11 +101,18 @@ describe('ConflictResolution', () => {
       strictEqual(ConflictResolution.LastWriteWins(record1, record2), expected)
     })
 
-    it('returns the clock when a and b are the same', () => {
-      const expected = { clock: Clock('A') }
-      const record1 = { clock: Clock('A') }
-      const record2 = { clock: Clock('A') }
-      deepStrictEqual(ConflictResolution.LastWriteWins(record1, record2), expected)
+    it('sorts by hash when a and b have the same clock', () => {
+      const record1 = { hash: 'zA', clock: Clock('A') }
+      const record2 = { hash: 'zB', clock: Clock('A') }
+      strictEqual(ConflictResolution.LastWriteWins(record1, record2), -1)
+      strictEqual(ConflictResolution.LastWriteWins(record2, record1), 1)
+    })
+
+    it('gives one order for same-clock entries in any arrival order', () => {
+      const sortFn = ConflictResolution.NoZeroes(ConflictResolution.LastWriteWins)
+      const a = { hash: 'zA', clock: Clock('A', 5) }
+      const b = { hash: 'zB', clock: Clock('A', 5) }
+      deepStrictEqual([a, b].sort(sortFn), [b, a].sort(sortFn))
     })
   })
 

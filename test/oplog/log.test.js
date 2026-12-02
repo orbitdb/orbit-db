@@ -104,8 +104,10 @@ describe('Log', function () {
       const values = await log.values()
       const heads = await log.heads()
       strictEqual(heads.length, 2)
-      strictEqual(heads[1].hash, three.hash)
-      strictEqual(heads[0].hash, four.hash)
+      // three and four have the same clock, so the hash orders them
+      const [lower, higher] = [three.hash, four.hash].sort()
+      strictEqual(heads[0].hash, higher)
+      strictEqual(heads[1].hash, lower)
       strictEqual(values.length, 4)
     })
 
