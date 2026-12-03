@@ -280,6 +280,24 @@ const a2 = await pRetry(async () => {
 console.log('ipfs2 address discovered: ', a2)
 ```
 
+### Syncing before the connection is direct
+
+Until two peers have upgraded to a direct (WebRTC) connection, they are connected through the relay. libp2p calls such a connection "limited": a circuit relay caps it, by default at 128 KiB and 2 minutes, and protocols run on it only if they ask to. OrbitDB's heads exchange does, since heads are small. For it to start, gossipsub has to run on limited connections, too:
+
+```javascript
+import { gossipsub } from '@libp2p/gossipsub'
+
+const options = {
+  // ...
+  services: {
+    identify: identify(),
+    pubsub: gossipsub({ runOnLimitedConnection: true })
+  }
+}
+```
+
+Blocks (bitswap) are best fetched once the connection is direct; a relay's default limits are quickly used up by them.
+
 ## Further Reading
 
 The js-libp2p library provides variety of [configuration options](https://github.com/libp2p/js-libp2p/blob/master/doc/CONFIGURATION.md) for finding peers and connecting them to one another.
