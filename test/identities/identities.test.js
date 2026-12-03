@@ -263,6 +263,29 @@ describe('Identities', function () {
       const verified = await identities.verifyIdentity(identity)
       assert.strictEqual(verified, true)
     })
+
+    it('identity whose public key did not sign the id doesn\'t verify', async () => {
+      // The provider key endorses a public key whose private key it does not
+      // hold. The provider's proof is valid, but the id signature is made by
+      // the provider key instead of the endorsed public key.
+      const providerKey = await keystore.createKey('proof-of-possession-provider')
+      const endorsedKey = await keystore.createKey('proof-of-possession-endorsed')
+      const providerId = uint8ArrayToString(providerKey.publicKey.raw, 'base16')
+      const publicKey = uint8ArrayToString(endorsedKey.publicKey.raw, 'base16')
+      const idSignature = await signMessage(providerKey, providerId)
+      const claimed = await Identity({
+        id: providerId,
+        publicKey,
+        signatures: {
+          id: idSignature,
+          publicKey: await signMessage(providerKey, publicKey + idSignature)
+        },
+        type
+      })
+
+      assert.strictEqual(await PublicKeyIdentityProvider.verifyIdentity(claimed), true)
+      assert.strictEqual(await identities.verifyIdentity(claimed), false)
+    })
   })
 
   describe('verify two identities with the same id signature', () => {
