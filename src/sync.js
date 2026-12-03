@@ -196,7 +196,9 @@ const Sync = async ({ ipfs, log, events, onSynced, start, timeout }) => {
         const { signal } = timeoutController
         try {
           peers.add(peerId)
-          const stream = await libp2p.dialProtocol(remotePeer, headsSyncAddress, { signal })
+          // Heads are small and fit a circuit relay's limits, so they are
+          // exchanged before a relayed connection is upgraded to a direct one.
+          const stream = await libp2p.dialProtocol(remotePeer, headsSyncAddress, { signal, runOnLimitedConnection: true })
           await Promise.all([
             receiveHeads(peerId, stream),
             sendHeads(stream).then(() => stream.close())
@@ -293,7 +295,7 @@ const Sync = async ({ ipfs, log, events, onSynced, start, timeout }) => {
       // Subscribe to the pubsub channel for this database through which updates are sent
       await pubsub.subscribe(address)
       // Exchange head entries with peers when connected
-      await libp2p.handle(headsSyncAddress, handleReceiveHeads)
+      await libp2p.handle(headsSyncAddress, handleReceiveHeads, { runOnLimitedConnection: true })
       // Remove disconnected peers from `peers`, as otherwise they will not resync heads on reconnection
       libp2p.addEventListener('peer:disconnect', handlePeerDisconnected)
       started = true
