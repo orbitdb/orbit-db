@@ -59,6 +59,23 @@ describe('Documents Database', function () {
       strictEqual(db.indexBy, '_id')
     })
 
+    it('passes onUpdate through to the database', async () => {
+      await db.drop()
+      await db.close()
+
+      const updates = []
+      const onUpdate = async (log, entry) => {
+        updates.push(entry)
+      }
+      db = await Documents()({ ipfs, identity: testIdentity1, address: databaseId, accessController, onUpdate })
+
+      const hash = await db.put({ _id: 'hello world 1', msg: 'writing 1 to db' })
+
+      strictEqual(updates.length, 1)
+      strictEqual(updates[0].hash, hash)
+      deepStrictEqual(updates[0].payload, { op: 'PUT', key: 'hello world 1', value: { _id: 'hello world 1', msg: 'writing 1 to db' } })
+    })
+
     it('gets a document', async () => {
       const key = 'hello world 1'
 

@@ -39,8 +39,10 @@ const defaultCacheSize = 1000
  * automatically. Otherwise, false.
  * @param {function} [params.onUpdate] A function callback. Fired when an
  * entry is added to the oplog.
- * @param {Function} options.encryptFn An encryption function.
- * @param {Function} options.decryptFn A decryption function.
+ * @param {Object} [params.encryption] Encryption of the database, of the
+ * form { replication: { encrypt, decrypt }, data: { encrypt, decrypt } }.
+ * `data` encrypts the payload of each entry, `replication` the whole entry as
+ * it is stored and replicated. Either may be left out.
  * @return {module:Databases~Database} An instance of Database.
  * @instance
  */
