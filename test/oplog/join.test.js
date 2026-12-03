@@ -493,6 +493,29 @@ describe('Log - Join', async function () {
     deepStrictEqual([r1, r2, r3].every(e => e === false), true)
   })
 
+  it('checks only the entries that are new to the log when it joins an entry', async () => {
+    const checked = []
+    const canAppend = async (entry) => {
+      checked.push(entry.payload)
+      return true
+    }
+    log2 = await Log(testIdentity2, { logId: 'X', access: { canAppend } })
+
+    for (let i = 1; i <= 5; i++) {
+      await log1.append('hello' + i, { referencesCount: 4 })
+    }
+    await log2.join(log1)
+    checked.length = 0
+
+    await log1.append('hello6', { referencesCount: 4 })
+    const e7 = await log1.append('hello7', { referencesCount: 4 })
+    await log2.storage.merge(log1.storage)
+    await log2.joinEntry(e7)
+
+    deepStrictEqual(checked, ['hello7', 'hello6'])
+    deepStrictEqual((await log2.values()).map(e => e.payload), ['hello1', 'hello2', 'hello3', 'hello4', 'hello5', 'hello6', 'hello7'])
+  })
+
   it('replaces the heads if the given entry is a new head and has a direct path to the old head', async () => {
     await log1.append('hello1')
     await log1.append('hello2')
