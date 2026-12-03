@@ -101,6 +101,31 @@ describe('Documents Database', function () {
       strictEqual(err.message, 'The provided document doesn\'t contain field \'_id\'')
     })
 
+    it('throws an error when putting a document with a null key', async () => {
+      let err
+
+      try {
+        await db.put({ _id: null, msg: 'writing 1 to db' })
+      } catch (e) {
+        err = e
+      }
+      strictEqual(err.message, 'The provided document doesn\'t contain field \'_id\'')
+    })
+
+    it('puts and gets documents with the keys 0 and \'\'', async () => {
+      await db.put({ _id: 0, msg: 'zero' })
+      await db.put({ _id: '', msg: 'empty string' })
+
+      const zero = await db.get(0)
+      deepStrictEqual(zero.value, { _id: 0, msg: 'zero' })
+
+      const empty = await db.get('')
+      deepStrictEqual(empty.value, { _id: '', msg: 'empty string' })
+
+      await db.del(0)
+      strictEqual(await db.get(0), undefined)
+    })
+
     it('throws an error when getting a document with the wrong key', async () => {
       let err
       const key = 'hello world 1'
