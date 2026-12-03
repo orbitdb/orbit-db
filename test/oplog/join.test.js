@@ -748,6 +748,25 @@ describe('Log - Join', async function () {
     deepStrictEqual(heads2[1].hash, e6.hash)
   })
 
+  it('orders entries with the same clock the same way in any join order', async () => {
+    // One identity appends on two devices at the same Lamport time
+    const device1 = await Log(testIdentity, { logId: 'X' })
+    const device2 = await Log(testIdentity, { logId: 'X' })
+    const a = await device1.append('from device 1')
+    const b = await device2.append('from device 2')
+    deepStrictEqual(a.clock, b.clock)
+
+    await log2.joinEntry(a)
+    await log2.joinEntry(b)
+
+    await log3.joinEntry(b)
+    await log3.joinEntry(a)
+
+    const values2 = (await log2.values()).map(e => e.payload)
+    const values3 = (await log3.values()).map(e => e.payload)
+    deepStrictEqual(values2, values3)
+  })
+
   describe('trying to join an entry with invalid preceeding entries', () => {
     it('throws an error if an entry belongs to another log', async () => {
       const headsStorage1 = await MemoryStorage()

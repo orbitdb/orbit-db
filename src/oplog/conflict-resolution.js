@@ -12,10 +12,11 @@ import { compareClocks } from './clock.js'
  * @private
  */
 function LastWriteWins (a, b) {
-  // Ultimate conflict resolution (take the first/left arg)
-  const First = (a, b) => a
-  // Sort two entries by their clock id, if the same always take the first
-  const sortById = (a, b) => SortByClockId(a, b, First)
+  // Ultimate conflict resolution: compare entry hashes. A hash is a content
+  // address, so each entry has a unique hash and every replica gets one order.
+  const ByHash = (a, b) => a.hash < b.hash ? -1 : 1
+  // Sort two entries by their clock id; on equal ids, compare their hashes
+  const sortById = (a, b) => SortByClockId(a, b, ByHash)
   // Sort two entries by their clock time, if concurrent,
   // determine sorting using provided conflict resolution function
   const sortByEntryClocks = (a, b) => SortByClocks(a, b, sortById)
