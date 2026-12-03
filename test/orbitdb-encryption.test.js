@@ -67,10 +67,12 @@ describe('Encryption', function () {
       if (db1) {
         await db1.drop()
         await db1.close()
+        db1 = undefined
       }
       if (db2) {
         await db2.drop()
         await db2.close()
+        db2 = undefined
       }
     })
 
@@ -305,6 +307,7 @@ describe('Encryption', function () {
       if (db1) {
         await db1.drop()
         await db1.close()
+        db1 = undefined
       }
     })
 
@@ -381,6 +384,7 @@ describe('Encryption', function () {
       if (db1) {
         await db1.drop()
         await db1.close()
+        db1 = undefined
       }
     })
 
@@ -444,6 +448,118 @@ describe('Encryption', function () {
 
       const doc = await db1.get('doc1')
       strictEqual(doc.value.secret, marker)
+    })
+  })
+
+  describe('Documents database is encrypted when replicated to peers', async () => {
+    const marker = 'plaintext-marker-7d2a4b'
+
+    afterEach(async () => {
+      if (db1) {
+        await db1.drop()
+        await db1.close()
+        db1 = undefined
+      }
+      if (db2) {
+        await db2.drop()
+        await db2.close()
+        db2 = undefined
+      }
+    })
+
+    const openBoth = async (name, encryption1, encryption2) => {
+      let connected = false
+
+      db1 = await orbitdb1.open(name, { type: 'documents', encryption: encryption1 })
+      db2 = await orbitdb2.open(db1.address, { encryption: encryption2 })
+
+      db2.events.on('join', () => { connected = true })
+      await waitFor(() => connected, () => true)
+    }
+
+    it('encrypts/decrypts log and data', async () => {
+      let updated = false
+      let error = false
+
+      const encryption = {
+        replication: replicationEncryption,
+        data: dataEncryption
+      }
+
+      await openBoth('encryption-test-documents-3', encryption, encryption)
+
+      db2.events.on('update', () => { updated = true })
+      db2.events.on('error', (err) => {
+        console.log(err)
+        error = true
+      })
+
+      const hash = await db1.put({ _id: 'doc1', secret: marker })
+
+      await waitFor(() => updated || error, () => true)
+
+      strictEqual(error, false)
+
+      const doc = await db2.get('doc1')
+      strictEqual(doc.value.secret, marker)
+
+      // What the second peer received and stored is encrypted, too.
+      const bytes = await db2.log.storage.get(hash)
+      strictEqual(new TextDecoder().decode(bytes).includes(marker), false)
+    })
+
+    it('throws an error if log can\'t be decrypted', async () => {
+      let hasError = false
+      let error
+
+      const encryption = {
+        replication: replicationEncryption
+      }
+
+      const encryptionWithFailure = {
+        replication: await SimpleEncryption({ password: 'goodbye' })
+      }
+
+      await openBoth('encryption-test-documents-4', encryption, encryptionWithFailure)
+
+      db2.events.on('error', (err) => {
+        error = err
+        hasError = true
+      })
+
+      await db1.put({ _id: 'doc1', secret: marker })
+
+      await waitFor(() => hasError, () => true)
+
+      strictEqual(error.message, 'Could not decrypt entry')
+      strictEqual((await db2.all()).length, 0)
+    })
+
+    it('throws an error if data can\'t be decrypted', async () => {
+      let hasError = false
+      let error
+
+      const encryption = {
+        data: dataEncryption
+      }
+
+      const encryptionWithFailure = {
+        data: await SimpleEncryption({ password: 'goodbye' })
+      }
+
+      await openBoth('encryption-test-documents-5', encryption, encryptionWithFailure)
+
+      db2.events.on('error', (err) => {
+        error = err
+        hasError = true
+      })
+
+      await db1.put({ _id: 'doc1', secret: marker })
+
+      await waitFor(() => hasError, () => true)
+
+      strictEqual(error.message, 'Could not decrypt payload')
+      strictEqual((await db2.all()).length, 0)
     })
   })
 })
