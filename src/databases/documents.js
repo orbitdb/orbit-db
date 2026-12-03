@@ -111,17 +111,17 @@ const Documents = ({ indexBy } = DefaultOptions) => async ({ ipfs, identity, add
    * @instance
    */
   const iterator = async function * ({ amount } = {}) {
-    const keys = {}
+    const keys = new Set()
     let count = 0
     for await (const entry of log.iterator()) {
       const { op, key, value } = entry.payload
-      if (op === 'PUT' && !keys[key]) {
-        keys[key] = true
+      if (op === 'PUT' && !keys.has(String(key))) {
+        keys.add(String(key))
         count++
         const hash = entry.hash
         yield { hash, key, value }
-      } else if (op === 'DEL' && !keys[key]) {
-        keys[key] = true
+      } else if (op === 'DEL' && !keys.has(String(key))) {
+        keys.add(String(key))
       }
       if (count >= amount) {
         break

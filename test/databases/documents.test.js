@@ -160,6 +160,24 @@ describe('Documents Database', function () {
 
       deepStrictEqual(await db.query(findFn), [])
     })
+
+    it('gets and returns documents with ids named like Object.prototype members', async () => {
+      const ids = ['constructor', 'toString', 'hasOwnProperty', '__proto__']
+
+      for (const _id of ids) {
+        await db.put({ _id, msg: _id })
+      }
+
+      const all = await db.all()
+      deepStrictEqual(all.map(doc => doc.key), ids)
+
+      const doc = await db.get('constructor')
+      deepStrictEqual(doc && doc.value, { _id: 'constructor', msg: 'constructor' })
+
+      await db.del('toString')
+      const afterDel = await db.all()
+      deepStrictEqual(afterDel.map(doc => doc.key), ['constructor', 'hasOwnProperty', '__proto__'])
+    })
   })
 
   describe('Custom index \'doc\'', () => {
