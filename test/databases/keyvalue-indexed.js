@@ -273,7 +273,7 @@ describe('KeyValueIndexed Database', function () {
   })
 
   describe('Parameters', () => {
-    after(async () => {
+    afterEach(async () => {
       if (db) {
         await db.drop()
         await db.close()
@@ -292,6 +292,21 @@ describe('KeyValueIndexed Database', function () {
       }
 
       deepStrictEqual(result, ['key', 'value'])
+    })
+
+    it('calls onUpdate after the index is updated', async () => {
+      const updates = []
+      const onUpdate = async (log, entry) => {
+        const { key } = entry.payload
+        updates.push([key, await db.get(key)])
+      }
+      db = await KeyValueIndexed()({ ipfs, identity: testIdentity1, address: databaseId, accessController, onUpdate })
+
+      await db.put('key1', 'value1')
+      await db.put('key2', 'value2')
+      await db.del('key1')
+
+      deepStrictEqual(updates, [['key1', 'value1'], ['key2', 'value2'], ['key1', undefined]])
     })
   })
 })
