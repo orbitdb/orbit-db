@@ -8,6 +8,7 @@ import createHelia from './utils/create-helia.js'
 import { createHeliaLight } from 'helia'
 import { withLibp2pLight } from '@helia/libp2p'
 import { identify } from '@libp2p/identify'
+import * as dagCbor from '@ipld/dag-cbor'
 
 const isBrowser = () => typeof window !== 'undefined'
 
@@ -289,6 +290,85 @@ describe('OrbitDB', function () {
       if (!isBrowser()) {
         strictEqual(fs.existsSync(directory), false)
       }
+    })
+
+    describe('libp2p without pubsub', () => {
+      const directory = './orbitdb-no-pubsub'
+      let ipfs, orbitdb
+
+      before(async () => {
+        ipfs = await withLibp2pLight(createHeliaLight({ codecs: [dagCbor] }), { services: { identify: identify() } }).start()
+        orbitdb = await createOrbitDB({ ipfs, directory })
+      })
+
+      after(async () => {
+        if (orbitdb) {
+          await orbitdb.stop()
+        }
+        if (ipfs) {
+          await ipfs.stop()
+        }
+        await rimraf(directory)
+      })
+
+      const pubsubError = 'Syncing databases needs a libp2p pubsub service. Add pubsub: gossipsub({ allowPublishToZeroTopicPeers: true }) and identify: identify() to the libp2p services, or open the database with { sync: false }.'
+
+      it('opens a database that does not sync', async () => {
+        const db = await orbitdb.open('local-only', { sync: false })
+        await db.add('hello')
+        strictEqual((await db.all())[0].value, 'hello')
+        await db.close()
+      })
+
+      it('throws an error when a database starts syncing', async () => {
+        let err
+        try {
+          await orbitdb.open('synced')
+        } catch (e) {
+          err = e
+        }
+        notStrictEqual(err, undefined)
+        strictEqual(err.message, pubsubError)
+      })
+
+      it('throws an error when sync is started later and keeps the database usable', async () => {
+        const db = await orbitdb.open('sync-later', { sync: false })
+        let err
+        try {
+          await db.sync.start()
+        } catch (e) {
+          err = e
+        }
+        notStrictEqual(err, undefined)
+        strictEqual(err.message, pubsubError)
+
+        await db.add('hello')
+        strictEqual((await db.all())[0].value, 'hello')
+        await db.close()
+      })
+    })
+
+    it('throws an error when a database starts syncing on a stopped IPFS instance', async () => {
+      const directory = './orbitdb-stopped-ipfs'
+      const ipfs = await createHelia()
+      let orbitdb, err
+      try {
+        orbitdb = await createOrbitDB({ ipfs, directory })
+        await ipfs.stop()
+        await orbitdb.open('synced')
+      } catch (e) {
+        err = e
+      } finally {
+        if (orbitdb) {
+          await orbitdb.stop()
+        }
+        if (ipfs.status !== 'stopped') {
+          await ipfs.stop()
+        }
+        await rimraf(directory)
+      }
+      notStrictEqual(err, undefined)
+      strictEqual(err.message, 'Syncing databases needs a started IPFS instance. Start it with await ipfs.start(), or open the database with { sync: false }.')
     })
 
     it('rethrows other errors from reading the libp2p node unchanged', async () => {

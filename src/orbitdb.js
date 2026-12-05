@@ -145,6 +145,8 @@ const OrbitDB = async ({ ipfs, id, identity, identities, directory } = {}) => {
    * @return {module:Database} A database instance.
    * @throws "Unsupported database type" if the type specified is not in the list
    * of known databaseTypes.
+   * @throws "Syncing databases needs a libp2p pubsub service. ..." if sync is not false (or the database uses OrbitDBAccessController) and libp2p has no pubsub service.
+   * @throws "Syncing databases needs a started IPFS instance. ..." if sync is not false (or the database uses OrbitDBAccessController) and libp2p is not running.
    * @memberof module:OrbitDB~OrbitDB
    * @instance
    * @async
