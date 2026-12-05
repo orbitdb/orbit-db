@@ -5,6 +5,9 @@ import path from 'path'
 import { createOrbitDB, isIdentity } from '../src/index.js'
 import connectPeers from './utils/connect-nodes.js'
 import createHelia from './utils/create-helia.js'
+import { createHeliaLight } from 'helia'
+import { withLibp2pLight } from '@helia/libp2p'
+import { identify } from '@libp2p/identify'
 
 const isBrowser = () => typeof window !== 'undefined'
 
@@ -241,6 +244,63 @@ describe('OrbitDB', function () {
       }
       notStrictEqual(err, undefined)
       strictEqual(err.message, 'IPFS instance is a required argument.')
+    })
+
+    it('throws an error if IPFS instance has not been started', async () => {
+      const ipfs = withLibp2pLight(createHeliaLight(), {})
+      let err
+      try {
+        await createOrbitDB({ ipfs })
+      } catch (e) {
+        err = e
+      }
+      notStrictEqual(err, undefined)
+      strictEqual(err.message, 'Helia 7\'s createHelia() no longer starts the node. Start the Helia node with const ipfs = await createHelia({ ... }).start()')
+      strictEqual(err.cause.name, 'NotStartedError')
+    })
+
+    it('throws an error if IPFS instance has no libp2p node', async () => {
+      const ipfs = createHeliaLight()
+      let err
+      try {
+        await createOrbitDB({ ipfs })
+      } catch (e) {
+        err = e
+      }
+      notStrictEqual(err, undefined)
+      strictEqual(err.message, 'Helia 7 no longer creates libp2p by default. Pass libp2p options to createHelia().')
+    })
+
+    it('throws an error if IPFS instance has no dag-cbor codec', async () => {
+      const directory = './orbitdb-no-dag-cbor'
+      const ipfs = await withLibp2pLight(createHeliaLight(), { services: { identify: identify() } }).start()
+      let err
+      try {
+        await createOrbitDB({ ipfs, directory })
+      } catch (e) {
+        err = e
+      } finally {
+        await ipfs.stop()
+      }
+      notStrictEqual(err, undefined)
+      strictEqual(err.message, 'Helia 7\'s createHeliaLight() does not include the dag-cbor codec. Pass codecs: [dagCbor] to createHeliaLight().')
+      strictEqual(err.cause.name, 'UnknownCodecError')
+      // fs is stubbed in the browser bundle
+      if (!isBrowser()) {
+        strictEqual(fs.existsSync(directory), false)
+      }
+    })
+
+    it('rethrows other errors from reading the libp2p node unchanged', async () => {
+      const error = new TypeError('broken getter')
+      const ipfs = { get libp2p () { throw error } }
+      let err
+      try {
+        await createOrbitDB({ ipfs })
+      } catch (e) {
+        err = e
+      }
+      strictEqual(err, error)
     })
 
     it('doesn\'t create the data directory when an error occurs', async () => {
