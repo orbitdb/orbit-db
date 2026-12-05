@@ -2,7 +2,7 @@ import { strictEqual, notStrictEqual } from 'assert'
 import { rimraf } from 'rimraf'
 import fs from 'fs'
 import path from 'path'
-import { createOrbitDB, isIdentity } from '../src/index.js'
+import { createOrbitDB, isIdentity, KeyValueIndexed } from '../src/index.js'
 import connectPeers from './utils/connect-nodes.js'
 import createHelia from './utils/create-helia.js'
 import { createHeliaLight } from 'helia'
@@ -329,6 +329,36 @@ describe('OrbitDB', function () {
         }
         notStrictEqual(err, undefined)
         strictEqual(err.message, pubsubError)
+      })
+
+      it('reopens a database without sync after it failed to open with sync', async () => {
+        let err
+        try {
+          await orbitdb.open('retried')
+        } catch (e) {
+          err = e
+        }
+        strictEqual(err.message, pubsubError)
+
+        const db = await orbitdb.open('retried', { sync: false })
+        await db.add('hello')
+        strictEqual((await db.all())[0].value, 'hello')
+        await db.close()
+      })
+
+      it('reopens a KeyValueIndexed database without sync after it failed to open with sync', async () => {
+        let err
+        try {
+          await orbitdb.open('retried-kv', { Database: KeyValueIndexed() })
+        } catch (e) {
+          err = e
+        }
+        strictEqual(err.message, pubsubError)
+
+        const db = await orbitdb.open('retried-kv', { Database: KeyValueIndexed(), sync: false })
+        await db.put('key', 'value')
+        strictEqual(await db.get('key'), 'value')
+        await db.close()
       })
 
       it('throws an error when sync is started later and keeps the database usable', async () => {
