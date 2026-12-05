@@ -64,6 +64,8 @@ const DefaultTimeout = 30000 // 30 seconds
  * @param {Boolean} [params.start] True if sync should start automatically,
  * false otherwise. Defaults to true.
  * @return {module:Sync~Sync} sync An instance of the Sync Protocol.
+ * @throws "Syncing databases needs a libp2p pubsub service. ..." if start is not false and libp2p has no pubsub service.
+ * @throws "Syncing databases needs a started IPFS instance. ..." if start is not false and libp2p is not running.
  * @memberof module:Sync
  * @instance
  */
@@ -287,9 +289,17 @@ const Sync = async ({ ipfs, log, events, onSynced, start, timeout }) => {
    * @function start
    * @memberof module:Sync~Sync
    * @instance
+   * @throws "Syncing databases needs a libp2p pubsub service. ..." if libp2p has no pubsub service.
+   * @throws "Syncing databases needs a started IPFS instance. ..." if libp2p is not running.
    */
   const startSync = async () => {
     if (!started) {
+      if (pubsub == null) {
+        throw new Error('Syncing databases needs a libp2p pubsub service. Add pubsub: gossipsub({ allowPublishToZeroTopicPeers: true }) and identify: identify() to the libp2p services, or open the database with { sync: false }.')
+      }
+      if (libp2p.status !== 'started') {
+        throw new Error('Syncing databases needs a started IPFS instance. Start it with await ipfs.start(), or open the database with { sync: false }.')
+      }
       pubsub.addEventListener('subscription-change', handlePeerSubscribed)
       pubsub.addEventListener('message', handleUpdateMessage)
       // Subscribe to the pubsub channel for this database through which updates are sent

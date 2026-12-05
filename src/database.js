@@ -193,7 +193,21 @@ const Database = async ({ ipfs, identity, address, name, access, directory, meta
     events.emit('drop')
   }
 
-  const sync = await Sync({ ipfs, log, events, onSynced: applyOperation, start: syncAutomatically })
+  let sync
+  try {
+    sync = await Sync({ ipfs, log, events, onSynced: applyOperation, start: syncAutomatically })
+  } catch (e) {
+    // Close the log's storages so a failed open doesn't leave them (and
+    // their locks) open. The access controller is not closed here: it may
+    // be shared (OrbitDBAccessController's database is cached by OrbitDB).
+    // A failure while closing must not hide the original error.
+    try {
+      await log.close()
+    } catch (closeError) {
+      console.error(closeError)
+    }
+    throw e
+  }
 
   return {
     /**
